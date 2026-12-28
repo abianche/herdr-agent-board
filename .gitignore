@@ -1,0 +1,22 @@
+# This is Herdr's live config folder. Ignore everything (window state, chat details, settings,
+# Herdr's own layouts and mods) and list only the files of the Agent board layout.
+/*
+!/.gitignore
+!/README.md
+
+!/layouts/
+/layouts/*
+!/layouts/agent-board.json
+
+!/mods/
+/mods/*
+!/mods/agent-board/
+!/mods/board-tabs/
+!/mods/claude-chats/
+!/mods/github-issues/
+
+# Written into every mod by Herdr
+*.d.ts
+jsconfig.json
+.DS_Store
+__pycache__/
