@@ -1,7 +1,7 @@
 // The open GitHub issues of the repo the focused terminal is in, read with the `gh` CLI.
 // Issues with a linked pull request come first, then those nobody has started; oldest first in each.
-// A click opens an issue in the browser; Start gives it to Claude in a new tab, in a
-// git worktree of its own (.claude/worktrees/issue-<n>), so agents never share a checkout. props { bare } drops the panel's own frame.
+// A click opens an issue in the browser; Go to agent shows the agent already on it.
+// props { bare } drops the panel's own frame.
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
@@ -59,7 +59,6 @@ export default class GitHubIssues extends View {
   init(_props, cx) {
     this.repos = new Map(); // place -> { issues, error, at, loading }
     this.key = null;
-    this.starting = new Map(); // issue url -> when Start was clicked
     this.query = "";
     this.input = InputState.new({ placeholder: "Filter issues" });
     this.input.on("change", (_e, cx) => { this.query = this.input.value(); cx.notify(); });
@@ -90,16 +89,13 @@ export default class GitHubIssues extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const [r, prs, top] = await Promise.all([
+        const [r, prs] = await Promise.all([
           exec("gh", ["issue", "list", "--state", "open", "--limit", String(MAX), "--json", FIELDS], { cwd, on }),
           exec("gh", ["pr", "list", "--state", "open", "--limit", "50", "--json", PR_FIELDS], { cwd, on }),
-          exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, on }),
         ]);
         if (r.code !== 0) throw new Error(r.stderr.trim());
         repo.issues = JSON.parse(r.stdout).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
         if (prs.code === 0) repo.prs = new Map(JSON.parse(prs.stdout).map((pr) => [pr.url, pr]));
-        // The main checkout, also when the terminal is in one of its worktrees.
-        repo.root = top.code === 0 ? top.stdout.trim().replace(/\/\.git$/, "") : cwd;
         repo.error = null;
       } catch (e) {
         // A failed refresh (offline, say) keeps the last list and says so.
@@ -123,30 +119,13 @@ export default class GitHubIssues extends View {
     return agents().find((a) => work[a.address]?.issue === issue.url || prs.includes(work[a.address]?.pr));
   }
 
-  launching(url) {
-    return Date.now() - (this.starting.get(url) ?? 0) < 45000;
-  }
-
-  start(issue, cx) {
-    const repo = this.repos.get(this.key), space = spaces().find((s) => s.active);
-    if (!repo?.root || !space || this.launching(issue.url)) return;
-    this.starting.set(issue.url, Date.now());
-    run("tab.new", { space: space.id, folder: repo.root, name: `#${issue.number}`,
-      argv: ["claude", "--worktree", `issue-${issue.number}`], task: `do ${issue.url}` });
-    cx.timer.after(46000, (cx) => cx.notify());
-    cx.notify();
-  }
-
   action(t, issue) {
     const agent = this.agent(issue);
-    const button = (label, tip, act) => h_flex().id(`issue-go-${issue.number}`).h(20).px(8).flex_none()
+    if (!agent) return null;
+    return h_flex().id(`issue-go-${issue.number}`).h(20).px(8).flex_none()
       .items_center().rounded(5).border(1).border_color(t.border).text_size(11).text_color(t.muted).cursor_pointer()
-      .hover((s) => s.bg(t.selected).text_color(t.foreground)).tooltip(tip)
-      .on_click((_e, cx) => { cx.stop_propagation(); act(cx); }).child(label);
-    if (agent) return button("Go to agent", "Show the agent on this issue", () => run("pane.focus", { pane: agent.pane }));
-    if (issue.closedByPullRequestsReferences.length) return null;
-    if (this.launching(issue.url)) return div().flex_none().text_size(11).text_color(t.dim).child("Starting…");
-    return button("Start", "Start Claude on this issue, in its own worktree", (cx) => this.start(issue, cx));
+      .hover((s) => s.bg(t.selected).text_color(t.foreground)).tooltip("Show the agent on this issue")
+      .on_click((_e, cx) => { cx.stop_propagation(); run("pane.focus", { pane: agent.pane }); }).child("Go to agent");
   }
 
   row(t, issue) {

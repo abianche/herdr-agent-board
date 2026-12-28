@@ -8,8 +8,8 @@ several Claude Code agents.
 - **Past chats** (sidebar): Claude Code chats saved on this computer. A click resumes one in a tab.
   Chats archived in the Claude desktop app or VS Code are hidden until you search or ask for them.
 - **Issues** (right panel): open GitHub issues of the repo the focused terminal is in. Those with a
-  pull request come first, then the rest, oldest first. **Start** opens a tab where Claude gets
-  `do <issue link>` in a git worktree of its own.
+  pull request come first, then the rest, oldest first. A click opens one on
+  GitHub; **Go to agent** shows the agent already on it.
 - **Usage** (right panel): how much of your Claude plan's limits is used and when they reset, and the
   tokens Claude Code used on this computer in the last 7 days, by day, model and project.
 
@@ -38,10 +38,8 @@ herdr-app do layout.switch '{"name":"agent-board"}'
 - `claude-usage` runs `usage.py`, which reads the chats in `~/.claude` and never writes to them, and
   `claude -p /usage`, which asks Anthropic for your plan's limits without running a model. Both run
   every 5 minutes, only while the panel shows.
-- `agent-board` and `github-issues` run `gh` to read issues and pull requests, and `github-issues`
-  runs `git` to find the repo.
-- Resuming a chat or pressing Start runs `claude` in a new tab. Start creates a worktree under
-  `.claude/worktrees/` in the repo.
+- `agent-board` and `github-issues` run `gh` to read issues and pull requests.
+- Resuming a chat runs `claude` in a new tab.
 
 ## Mods
 
