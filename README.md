@@ -3,7 +3,7 @@
 A layout for the [Herdr](https://herdr.dev) desktop app, for working through GitHub issues with
 several Claude Code agents.
 
-- **Board** (top): every agent as a card under Needs you, Working or Done, with its issue, latest
+- **Board** (top): every agent as a card under Working or Done, with its issue, latest
   message and pull request status.
 - **Past chats** (sidebar): Claude Code chats saved on this computer. A click resumes one in a tab.
   Chats archived in the Claude desktop app or VS Code are hidden until you search or ask for them.

@@ -1,4 +1,4 @@
-// Every agent as a card, in three columns: needs you, working, done.
+// Every agent as a card, in two columns: working and done. One that is blocked tops Working.
 // props { part: "head" | "cards" }: the titles are their own block so that only they
 // drag the window; a draggable block next to the splitter would steal its drags.
 
@@ -8,7 +8,6 @@ import { agents, appHome, exec, panes, props, run, setAgentOrder, setShared, sha
 import { PR_FIELDS, prLine } from "./pr.js";
 
 const COLUMNS = [
-  { id: "blocked", label: "Needs you", empty: "Nothing needs you" },
   { id: "working", label: "Working", empty: "Nobody is working" },
   { id: "done", label: "Done", empty: "Nothing finished yet" },
 ];
@@ -96,29 +95,29 @@ export default class AgentBoard extends View {
       const helpers = under(a.address);
       const stuck = helpers.filter((k) => k.status === "blocked" || k.status === "error");
       const busy = helpers.filter((k) => k.status === "working");
-      const column = a.status === "blocked" || stuck.length ? "blocked"
-        : a.status === "working" || (a.status === "idle" && busy.length) ? "working" : "done";
+      const urgent = a.status === "blocked" || stuck.length > 0;
+      const column = urgent || a.status === "working" || (a.status === "idle" && busy.length) ? "working" : "done";
       const tab = tabs.get(a.tab);
       const work = this.work?.[a.address];
       const issue = work && this.github.get(this.issueUrl(work))?.data;
       const title = a.pane_name || issue?.title || (tab?.named && tab.panes === 1 ? tab.name : null) || work?.title
         || clean(a.title) || a.program?.name || a.address;
-      return { a, column, stuck, busy, title, issue, branch: branches.get(a.pane), message: work?.message,
+      return { a, column, urgent, stuck, busy, title, issue, branch: branches.get(a.pane), message: work?.message,
         pr: work?.pr && this.github.get(work.pr)?.data };
     });
   }
 
-  // Pinned first, then unseen results, then the latest change.
+  // Blocked first, then pinned, then unseen results, then the latest change.
   sort(cards) {
-    return cards.sort((x, y) => Number(y.a.pinned) - Number(x.a.pinned)
+    return cards.sort((x, y) => Number(y.urgent) - Number(x.urgent)
+      || Number(y.a.pinned) - Number(x.a.pinned)
       || Number(y.a.status === "done") - Number(x.a.status === "done")
       || (y.a.since ?? 0) - (x.a.since ?? 0));
   }
 
   card(t, c, now) {
-    const { a, column } = c;
+    const { a, column, urgent } = c;
     const seen = a.status === "idle" && column === "done";
-    const urgent = column === "blocked";
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
     const where = [machine, a.space_name, c.branch].filter(Boolean).join(" · ");
     const age = a.since ? duration(now - a.since) : null;
@@ -180,7 +179,7 @@ export default class AgentBoard extends View {
       : div().size(7).mx(2).flex_none().rounded_full().bg(cards.length ? t[col.id] : t.dim);
     return h_flex().flex_1().min_w(0).h(22).px(4).gap(7).items_center().text_size(12).font_medium()
       .child(mark)
-      .child(div().text_color(col.id === "blocked" && cards.length ? t.blocked : t.foreground).child(col.label))
+      .child(div().text_color(t.foreground).child(col.label))
       .child(div().text_color(t.dim).child(String(cards.length)));
   }
 
